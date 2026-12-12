@@ -56,6 +56,8 @@ WORDS = {
     "wardrobe_slot_face": ("脸上", "On the face"),
     "wardrobe_slot_neck": ("脖子上", "Around the neck"),
     "wardrobe_slot_back": ("背上", "On the back"),
+    "wardrobe_slot_held": ("举在头上", "Held overhead"),
+    "wardrobe_slot_hand": ("爪子里", "In the paws"),
     "wardrobe_wearing": ("戴着", "On"),
     "wardrobe_festival_wearing": ("过节这几天它自己戴着", "Its holiday look, on these days"),
     "wardrobe_empty": ("现在没什么可挑的。", "Nothing to pick for now."),
@@ -932,6 +934,19 @@ def test_the_words_are_in_both_catalogs():
     for key, pair in WORDS.items():
         assert i18n._catalogs[i18n.ZH].get(key) == pair[0], key
         assert i18n._catalogs[i18n.EN].get(key) == pair[1], key
+
+
+def test_every_registered_slot_has_words():
+    """登记表认的每一个位置，中英文词条都得有：缺了衣柜的分类标签就会原样显示
+    槽位的 id（比如光秃秃一个 "hand"）。加新位置时两边一起加。"""
+    from deskling.characters.accessories import SLOT_ORDER
+
+    i18n._ensure_loaded()
+    for slot in SLOT_ORDER:
+        key = f"wardrobe_slot_{slot}"
+        assert i18n._catalogs[i18n.ZH].get(key), key
+        assert i18n._catalogs[i18n.EN].get(key), key
+        assert key in WORDS, f"{key} 有了词条，别忘了给 WORDS 对账表也补一份"
 
 
 def test_without_the_words_it_still_opens(qtbot, monkeypatch):

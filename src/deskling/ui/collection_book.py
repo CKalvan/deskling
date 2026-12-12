@@ -39,7 +39,10 @@ TILE_MIN_W = 150  # 一格至少这么宽：放得下 emoji、名字和两三行
 TILE_GAP = 12
 UNKNOWN_H = 110  # 「?」格的高度（和摆了东西的格同行时跟着变高）
 
-SURFACE_CSS = "QDialog { background-color: #fbf6f0; }"  # 窗口的底（colors.surface）
+# 窗口的底（colors.surface）；文字色兜底的原因见 album.py
+SURFACE_CSS = (
+    "QDialog { background-color: #fbf6f0; }QDialog QLabel, QDialog QPushButton { color: #4a4038; }"
+)
 INTRO_CSS = "color: #9a9188;"  # 说明的小字（设置窗口的说明灰）
 HEAD_CSS = "color: #7a6e66;"  # 分组的小标题，比说明深一点
 TILE_CSS = (

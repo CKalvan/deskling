@@ -30,7 +30,10 @@ PAGE_W, PAGE_H = 420, 380  # 默认大小。徽章多了在里头滚动
 MIN_W, MIN_H = 300, 220
 MARGIN = 20
 
-SURFACE_CSS = "QDialog { background-color: #fbf6f0; }"
+# 文字色兜底的原因见 album.py：深色模式下没设色的控件会白字贴米底
+SURFACE_CSS = (
+    "QDialog { background-color: #fbf6f0; }QDialog QLabel, QDialog QPushButton { color: #4a4038; }"
+)
 INTRO_CSS = "color: #9a9188;"
 DAY_CSS = "color: #9a9188;"
 ROW_CSS = (

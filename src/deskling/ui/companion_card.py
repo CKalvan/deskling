@@ -149,7 +149,12 @@ class CompanionCardDialog(QDialog):
         # 文案登记表：换界面语言时重放一遍（和设置窗口同一个办法）
         self._tr: List[Tuple[object, str, dict]] = []
         self.setFont(ui_font(13))
-        self.setStyleSheet("QDialog { background-color: #fbf6f0; }")
+        # 底色和默认文字色一起定：文字色不写的话跟系统主题走，深色模式下按钮会白字白底
+        # （Qt 的 color 不从窗口传给子控件，得用子孙选择器；原因见 album.py）
+        self.setStyleSheet(
+            "QDialog { background-color: #fbf6f0; }"
+            "QDialog QLabel, QDialog QPushButton { color: #4a4038; }"
+        )
 
         picture = QLabel()
         picture.setPixmap(render_companion_card(pet_name, stats, year=year, lang=lang))

@@ -506,6 +506,8 @@
   "wardrobe_failed": "Didn't change just now. Try again in a moment.",
   "wardrobe_slot_face": "On the face",
   "wardrobe_slot_back": "On the back",
+  "wardrobe_slot_held": "Held overhead",
+  "wardrobe_slot_hand": "In the paws",
   "wardrobe_hint_level": "Yours at “{level}”",
   "wardrobe_hint_pat": "Yours after a pat",
   "wardrobe_hint_chat": "Yours after your first chat",

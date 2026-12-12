@@ -85,6 +85,7 @@ QLabel#sect {{
 }}
 QScrollArea {{ background: transparent; border: none; }}
 QScrollArea > QWidget > QWidget {{ background: transparent; }}
+/* 滚动条的样子在全局（fonts.SCROLLBAR_CSS，app 启动时挂上），这儿不重复 */
 QFrame#row {{ border-bottom: 1px solid {ROW_EDGE}; }}
 QFrame#row:hover {{ background-color: #fbf7f1; }}
 QFrame#statusbar {{

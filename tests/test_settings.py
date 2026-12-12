@@ -671,6 +671,75 @@ def qapp_process_events():
     QApplication.processEvents()
 
 
+def test_combo_width_follows_retranslated_words(make):
+    """换语言把下拉框的条目换长（小/中/大 ↔ Small/Medium/Large），框宽要跟着重算，
+    不能停在第一次显示时算好的宽度上把词裁掉。语言框的「自动（跟随系统）」同理。"""
+    from PySide6.QtGui import QFontMetrics
+
+    dialog, _home, _saved = make()
+    dialog.show()
+    qapp_process_events()
+    i18n.set_language("en")
+    try:
+        dialog._retranslate()
+        qapp_process_events()
+        for box in (dialog.text_size, dialog.language, dialog.provider):
+            metrics = QFontMetrics(box.font())
+            needed = max(metrics.horizontalAdvance(box.itemText(i)) for i in range(box.count()))
+            assert box.width() >= needed + 26, (
+                f"框宽 {box.width()}，装不下「{box.itemText(box.currentIndex())}」"
+                f"（字宽 {needed} + 下拉箭头）"
+            )
+        assert dialog.text_size.itemText(1) == "Medium"
+        assert dialog.language.itemText(0) == "Automatic (follow system)"
+    finally:
+        i18n.set_language("zh")
+    dialog._retranslate()
+    qapp_process_events()
+    for box in (dialog.text_size, dialog.language, dialog.provider):
+        metrics = QFontMetrics(box.font())
+        needed = max(metrics.horizontalAdvance(box.itemText(i)) for i in range(box.count()))
+        assert box.width() >= needed + 26, "换回中文后框宽也要装得下中文的词"
+
+
+def test_integration_choice_combo_keeps_up_with_retranslated_words(make, monkeypatch):
+    """集成问的「几个里挑一个」，框至少 280 宽（和别的输入格对齐）；换语言选项的话
+    变长时框跟着往左长，右缘不动、词不被裁。"""
+    from PySide6.QtGui import QFontMetrics
+
+    dialog, _home, _saved = make(muted=False)
+    dialog.show()
+    dialog._content.setCurrentIndex(PLUGINS)
+    _settle_layout()
+    page = dialog._pages[PLUGINS]
+    combo = dialog._plugin_fields[("sample", "unit")]._combo
+    assert combo.minimumWidth() == FIELD_WIDTH
+    assert combo.width() >= FIELD_WIDTH
+    # 换语言时选项的话也重放：塞一句比 280 宽、但这一行还放得下的英文，框必须跟着长；
+    # 比整行还长的词物理上放不下（窗口就 640 宽），框跟到行宽为止，不在此断言范围
+    long_word = "Unit for temperature readings, imperial scale"
+    monkeypatch.setitem(i18n._catalogs["en"], "plug_opt_sample_unit_c", "Celsius")
+    monkeypatch.setitem(i18n._catalogs["en"], "plug_opt_sample_unit_f", long_word)
+    i18n.set_language("en")
+    try:
+        dialog._retranslate()
+        _settle_layout()
+        assert combo.itemText(1) == long_word
+        metrics = QFontMetrics(combo.font())
+        needed = max(metrics.horizontalAdvance(combo.itemText(i)) for i in range(combo.count()))
+        assert combo.width() >= needed + 26, "选项的话变长之后框宽要跟得上，不许裁词"
+        assert combo.width() > FIELD_WIDTH, "比 280 长就往左长，不是停在 280"
+        right_edge = combo.mapTo(page, QPoint(combo.width(), 0)).x()
+        edit = dialog._plugin_fields[("sample", "city")]._edit
+        assert right_edge == edit.mapTo(page, QPoint(edit.width(), 0)).x(), "右缘要对齐"
+    finally:
+        i18n.set_language("zh")
+    dialog._retranslate()
+    _settle_layout()
+    assert [combo.itemText(i) for i in range(combo.count())] == ["摄氏", "华氏"]
+    assert combo.width() >= FIELD_WIDTH
+
+
 def test_reduced_motion_removes_displacement(make, monkeypatch):
     """系统开「减弱动态效果」：换页只剩淡入，页面不位移，胶囊直接落位。"""
     import pytest

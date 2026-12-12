@@ -506,6 +506,8 @@
   "wardrobe_failed": "这会儿没换上，过会儿再点。",
   "wardrobe_slot_face": "脸上",
   "wardrobe_slot_back": "背上",
+  "wardrobe_slot_held": "举在头上",
+  "wardrobe_slot_hand": "爪子里",
   "wardrobe_hint_level": "处到「{level}」就有了",
   "wardrobe_hint_pat": "摸摸它就有了",
   "wardrobe_hint_chat": "跟它聊过一次就有了",

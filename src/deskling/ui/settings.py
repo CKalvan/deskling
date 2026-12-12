@@ -339,6 +339,7 @@ QLabel#tag {{
 QLabel#tag:disabled {{ background-color: #f6f1ea; color: {HINT}; border-color: #ece4d8; }}
 QScrollArea {{ background: transparent; border: none; }}
 QScrollArea > QWidget > QWidget {{ background: transparent; }}
+/* 滚动条的样子在全局（fonts.SCROLLBAR_CSS，app 启动时挂上），这儿不重复 */
 QComboBox::drop-down {{ border: none; width: 22px; }}
 QComboBox QAbstractItemView {{
     background-color: #ffffff;
@@ -403,6 +404,15 @@ NOTE_CSS = f"color: {HINT}; font-size: 12px;"
 NOTE_ERROR_CSS = f"color: {ERROR}; font-size: 12px;"
 # 资源包那一行下面最多写几条问题：再多的写满了整页，整份的去看「诊断信息」
 PACK_NOTE_LINES = 3
+
+
+def _combo() -> QComboBox:
+    """下拉框统一从这儿建。条目文字会随界面语言重放（比如字号的小/中/大 ↔
+    Small/Medium/Large），宽度得每次跟着内容重算；默认的「首次显示时调整」只算
+    一次，切了语言文字变长就会被截断。"""
+    combo = QComboBox()
+    combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
+    return combo
 
 
 class _Switch(QAbstractButton):
@@ -1523,7 +1533,7 @@ class SettingsDialog(QDialog):
         voice_row.addWidget(self.voice_say)
         self._put(self.voice_preview.setText, "voice_preview")
 
-        self.language = QComboBox()
+        self.language = _combo()
         for value, label in self._language_choices():
             self.language.addItem(label, value)
         index = self.language.findData(config.ui.language)
@@ -1536,7 +1546,7 @@ class SettingsDialog(QDialog):
 
         # 界面字号三档：选了马上落盘。全局字号由应用层换，_apply 回头发现倍数变了，
         # 窗口自己跟着刷（_on_text_resized）
-        self.text_size = QComboBox()
+        self.text_size = _combo()
         sizes = [choice for choice, _key in TEXT_SIZE_CHOICES]
         for index, (_choice, label_key) in enumerate(TEXT_SIZE_CHOICES):
             self.text_size.addItem(i18n.tr(label_key), sizes[index])
@@ -2657,7 +2667,7 @@ class SettingsDialog(QDialog):
 
         # 服务商：预设的几家，最后是「自定义」。选了预设就把地址和模型换成这家预设的；
         # 地址框里的字改得和哪家都对不上，下拉自己回到「自定义」
-        self.provider = QComboBox()
+        self.provider = _combo()
         custom = len(providers.PROVIDERS)  # 「自定义」排在预设的后面，下标就是预设的个数
         for index, preset in enumerate(providers.PROVIDERS):
             name = "ai_provider_" + preset.id

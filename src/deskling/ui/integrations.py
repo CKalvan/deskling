@@ -64,7 +64,11 @@ class SettingField(QWidget):
         box.setContentsMargins(0, 0, 0, 0)
         if setting.kind == CHOICE:
             self._combo = QComboBox(self)
-            self._combo.setFixedWidth(FIELD_WIDTH)
+            # 选项的话随界面语言换（retranslate），框宽每次跟着内容重算，别停在
+            # 第一次的宽度上把词裁掉。280 是和别的输入格对齐的宽度：内容比它窄
+            # 时照旧 280，更长时往左长——这一列靠右对齐，右缘不动。
+            self._combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
+            self._combo.setMinimumWidth(FIELD_WIDTH)
             for choice in setting.choices:
                 self._combo.addItem("", userData=choice)
             wanted = (

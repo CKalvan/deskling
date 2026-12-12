@@ -49,7 +49,10 @@ SIDE = 48  # 文字离纸左右两边的距离
 PAW = 26.0  # 爪印的大小
 STAGGER = (0.0, 14.0, 5.0, 9.0, 3.0)  # 正文每行往右错开一点，像手写的；别做过头
 
-SURFACE_CSS = "QDialog { background-color: #fbf6f0; }"  # 窗口的底（colors.surface）
+# 窗口的底（colors.surface）；文字色兜底的原因见 album.py（「存成图片」「收好」按钮）
+SURFACE_CSS = (
+    "QDialog { background-color: #fbf6f0; }QDialog QLabel, QDialog QPushButton { color: #4a4038; }"
+)
 STATUS_CSS = "color: #9a9188; font-size: 12px;"  # 状态条的小字（设置窗口的说明灰）
 STATUS_FAIL_CSS = "color: #b4433a; font-size: 12px;"  # 没存下来的时候换成警示红
 PAPER = QColor(255, 253, 248)  # 纸白（colors.neutral）

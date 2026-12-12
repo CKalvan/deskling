@@ -32,7 +32,15 @@ PAGE_W, PAGE_H = 460, 520
 MIN_W, MIN_H = 320, 300
 MARGIN = 20
 
-SURFACE_CSS = "QDialog { background-color: #fbf6f0; }"
+# 窗口分两截：头上是米色的标题条（文字深棕），底下是深色的画布——热力图的
+# 四档色阶是给深底配的（最浅一档贴浅底就没了），所以画布钉死成深色，不再跟
+# 系统的深浅外观漂；画布里的文字也跟着固定成浅米白。文字色兜底的原因见 album.py
+SURFACE_CSS = (
+    "QDialog { background-color: #fbf6f0; }"
+    "QDialog QLabel, QDialog QPushButton { color: #4a4038; }"
+    "QScrollArea, QScrollArea > QWidget > QWidget { background-color: #2b2622; border: none; }"
+    "QScrollArea > QWidget > QWidget QLabel { color: #f2ece4; }"
+)
 HINT_CSS = "color: #9a9188;"
 
 # 热力图的四档色阶（0 没见着 → 3 一整天）。浅底上的固定一套，深浅外观都看得清

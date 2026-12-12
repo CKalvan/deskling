@@ -326,6 +326,7 @@ class PetApp:
         self.app = QApplication.instance() or QApplication([])  # 测试里复用已有的
         self.app.setApplicationName(APP_NAME)
         self.app.setApplicationVersion(VERSION)
+        fonts.set_application_style(self.app)  # 全局滚动条的样式，各窗口不再自己抄
         # 退出只走右键菜单和托盘里的「退出」。不靠「最后一个窗口关闭就退出」：
         # 桌宠可以被先藏起来，这时关掉设置窗口并不该让应用跟着消失。
         self.app.setQuitOnLastWindowClosed(False)

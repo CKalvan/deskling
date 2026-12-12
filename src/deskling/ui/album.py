@@ -31,7 +31,12 @@ BOOK_W, BOOK_H = 520, 460  # 默认大小。条目多了在里头滚动
 MIN_W, MIN_H = 320, 240
 MARGIN = 20
 
-SURFACE_CSS = "QDialog { background-color: #fbf6f0; }"
+# 底色和默认文字色一起定：标题、按钮这类没显式设色的控件，文字色不写的话跟系统
+# 主题走，macOS 深色模式下会白字贴米底。Qt 的 color 不从窗口传给子控件，
+# 所以用子孙选择器写；自己设过样式的控件优先级更高，不受这里影响。
+SURFACE_CSS = (
+    "QDialog { background-color: #fbf6f0; }QDialog QLabel, QDialog QPushButton { color: #4a4038; }"
+)
 INTRO_CSS = "color: #9a9188;"
 HEAD_CSS = "color: #7a6e66;"
 ROW_CSS = (

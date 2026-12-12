@@ -12,7 +12,7 @@ from typing import Dict
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QFont
-from PySide6.QtWidgets import QWidget
+from PySide6.QtWidgets import QApplication, QWidget
 
 from deskling import platform
 from deskling.core import i18n
@@ -24,6 +24,27 @@ DEFAULT_TEXT_SIZE = "m"
 _scale = [1.0]  # 现在的倍数（只有 set_text_size 改它）
 _PX = re.compile(r"font-size:\s*(\d+)px")
 _BASE_CSS = "_deskling_base_css"  # 样式表的原文挂在控件的这个属性上，换字号时按它重算
+
+# 全局滚动条的样式：透明沟槽、暖灰手柄、去掉系统默认的上下白块，和界面的米色
+# 一个色系。app 启动时挂在 QApplication 上（set_application_style），各窗口的
+# 样式表就不用一份一份地抄了；窗口自己写了 QScrollBar 的话，窗口的优先。
+SCROLLBAR_CSS = """
+QScrollBar:vertical { background: transparent; width: 10px; margin: 2px; }
+QScrollBar::handle:vertical { background: #e0d5c6; border-radius: 3px; min-height: 40px; }
+QScrollBar::handle:vertical:hover { background: #e9d8c3; }
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
+QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background: transparent; }
+QScrollBar:horizontal { background: transparent; height: 10px; margin: 2px; }
+QScrollBar::handle:horizontal { background: #e0d5c6; border-radius: 3px; min-width: 40px; }
+QScrollBar::handle:horizontal:hover { background: #e9d8c3; }
+QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal { width: 0; }
+QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal { background: transparent; }
+"""
+
+
+def set_application_style(app: QApplication) -> None:
+    """给整个应用挂上全局的滚动条样式。构造 QApplication 之后调一次。"""
+    app.setStyleSheet(SCROLLBAR_CSS)
 
 
 def ui_family() -> str:
