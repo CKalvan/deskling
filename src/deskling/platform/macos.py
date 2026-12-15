@@ -193,6 +193,13 @@ def _reduce_motion_probe() -> bool:
         return False
 
 
+def tray_menu_opens_on_press() -> bool:
+    """托盘图标上设了菜单的话，系统在按下去的时候就把它弹出来（原生的那份）。
+    应用再自己 popup 一份，点一下就是两个叠着。所以这个系统上托盘菜单整个归
+    应用自己弹，不交给系统。"""
+    return True
+
+
 def pet_window_flags(Qt):
     return Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Window
 

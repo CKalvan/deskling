@@ -187,9 +187,18 @@ def test_a_single_click_pops_up_the_menu(qapp, monkeypatch):
     tray, _calls = build_tray(dict(hidden=False, muted=False))
     popped = []
     monkeypatch.setattr(tray._menu, "popup", lambda pos: popped.append(pos))
+    # 系统按下去自己弹菜单的平台（macOS）：这里什么都不做——再 popup 一份就是
+    # 两个叠着；弹出前的现搭由 aboutToShow 负责（系统开菜单时也走它）
+    monkeypatch.setattr(tray_module.platform, "tray_menu_opens_on_press", lambda: True)
+    tray.activated.emit(QSystemTrayIcon.Trigger)
+    assert popped == []
+    tray.activated.emit(QSystemTrayIcon.Context)
+    assert popped == []
+    # 系统不接管的平台：左键单击我们自己弹；右键（Context）系统照设的菜单自己弹
+    monkeypatch.setattr(tray_module.platform, "tray_menu_opens_on_press", lambda: False)
     tray.activated.emit(QSystemTrayIcon.Trigger)
     assert len(popped) == 1
-    tray.activated.emit(QSystemTrayIcon.Context)  # 右键由系统自己处理，不归我们管
+    tray.activated.emit(QSystemTrayIcon.Context)
     assert len(popped) == 1
 
 

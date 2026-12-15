@@ -114,7 +114,7 @@ from deskling.core.config import (
     write_config,
     write_export,
 )
-from deskling.plugins.base import Integration, Status
+from deskling.plugins.base import ACTIVE, FAILED, OFF, SETUP, Integration, Status
 from deskling.ui import fonts, hotkeys, icons
 from deskling.ui.fonts import set_scaled_style, ui_font
 from deskling.ui.integrations import SettingField, permissions_line, state_line
@@ -152,7 +152,12 @@ class IntegrationSource(Protocol):
     def status(self, plugin_id: str) -> Status: ...
 
 
-PAGE_WIDTH = 640
+PAGE_WIDTH = 760  # 640 太瘦：路径、地址这一类一行字经常被按省略号掐头去尾
+# AI 页「一行字」输入框的宽度：平时 460，装得下一整条接口地址，右缘一条线。
+# 大字号下标签变宽、行放不下 460 的时候，布局把它压到 AI_TEXT_MIN 为止——
+# 所以给的是一对上下限，不是死宽。
+AI_TEXT_WIDTH = 460
+AI_TEXT_MIN = 420
 SIDEBAR_WIDTH = 184
 # 窗口高度跟当前页走，再矮也不低于这个值，免得换页时跳得太狠。侧栏自己（小像 + 搜索框 +
 # 分类）比这还高的时候跟着侧栏走，见 _fit_height
@@ -393,6 +398,27 @@ QToolButton#nav:checked {{ font-weight: 600; }}
 QFrame#pill {{ background: #f0e4d2; border-radius: 8px; }}
 QFrame#row {{ border-bottom: 1px solid {ROW_EDGE}; }}
 QFrame#row:hover {{ background: #fbf7f1; }}
+/* 集成页：一条集成一张卡。卡里照旧行分隔，卡本身是块与块的边界，
+   不再靠空白硬分——卡里的字段行、按钮都认卡片当爹，样式跟着卡走 */
+QFrame#plugcard {{
+    background-color: #fdfaf5;
+    border: 1px solid {ROW_EDGE};
+    border-radius: 10px;
+}}
+QFrame#plugcard QFrame#row {{ border-bottom: 1px solid {ROW_EDGE}; background: transparent; }}
+QFrame#plugcard QFrame#row:hover {{ background: #fbf7f1; }}
+QFrame#plugcard QToolButton {{
+    background-color: #ffffff;
+    color: {INK};
+    border: 1px solid {FIELD_EDGE};
+    border-radius: 7px;
+    padding: 0 7px;
+    font-size: 12px;
+    min-height: 28px;
+}}
+QFrame#plugcard QToolButton:hover {{ background-color: #fff3e2; border-color: {ACCENT}; }}
+QLabel#plugTitle {{ color: {INK}; font-size: 13px; font-weight: 600; }}
+QLabel#plugTouch {{ color: {HINT}; font-size: 11px; }}
 """
 
 # 状态条的三个样子。都从 set_scaled_style 走，字号跟着界面档位换。
@@ -402,6 +428,17 @@ STATUS_ERROR_CSS = f"color: {ERROR}; font-size: 12px;"
 # 快捷键那一行下面的小字：没事和「常被占用」的提醒是说明灰，真设不上的用暗红
 NOTE_CSS = f"color: {HINT}; font-size: 12px;"
 NOTE_ERROR_CSS = f"color: {ERROR}; font-size: 12px;"
+# 「在别处改的设置」里键名那一行：等宽、比说明更小一号——看着就是配置里的名字，
+# 不像一句没翻译完整的界面文案
+KEYS_CSS = (
+    f"color: {HINT}; font-size: 11px;"
+    'font-family: "Menlo", "Consolas", "DejaVu Sans Mono", monospace;'
+)
+# 集成页「现在怎么样」的三个档：跑着是安静的深绿，等你补一步的是暗橙（要行动的，
+# 得从说明灰里跳出来，但不刺眼），这会儿做不了和它自己出错的分别是灰和暗红
+STATE_OK_CSS = "color: #3e6b46; font-size: 12px; font-weight: 600;"
+STATE_TODO_CSS = "color: #a86b32; font-size: 12px; font-weight: 600;"
+STATE_CALM_CSS = f"color: {HINT}; font-size: 12px;"
 # 资源包那一行下面最多写几条问题：再多的写满了整页，整份的去看「诊断信息」
 PACK_NOTE_LINES = 3
 
@@ -2015,37 +2052,37 @@ class SettingsDialog(QDialog):
         self._plugin_state: Dict[str, QLabel] = {}  # 集成 id -> 「现在怎么样」
         self._plugin_touched: Set[str] = set()  # 你动过它问的东西的那些集成
         known = list(self._integrations.known) if self._integrations is not None else []
-        rows: List[QWidget] = [
-            self._hint_row("plugins_what", keys=PLUGIN_ENABLED + PLUGIN_SETTINGS)
-        ]
+        box.addWidget(self._hint_row("plugins_what", keys=PLUGIN_ENABLED + PLUGIN_SETTINGS))
         for cls in known:
-            rows.append(self._plugin_block(cls, config))
+            box.addSpacing(10)  # 卡与卡之间透一口气；卡自己有边框，不用行分隔硬分
+            box.addWidget(self._plugin_block(cls, config))
         if not known:
-            rows.append(self._hint_row("plugins_empty"))
-        self._rows(box, *rows)
+            box.addWidget(self._hint_row("plugins_empty"))
         self._refresh_plugin_rows()
         box.addStretch(1)
         return page
 
     def _plugin_block(self, cls: Type[Integration], config: AppConfig) -> QWidget:
-        """一条集成的一块：标题行（名字、一句话、能碰你什么、现在怎么样，右边是开关），
-        下面缩进着它问你的那几样，一样一行。"""
-        cell = QWidget()
-        column = QVBoxLayout(cell)
-        column.setContentsMargins(0, 0, 0, 0)
+        """一条集成的一块：一张卡。卡头是名字、一句话、能碰你什么、现在怎么样，右边开关；
+        卡身缩进着它问你的那几样，一样一行。开关钉在卡头右上角，文字多高它都跟名字对齐。"""
+        card = QFrame(objectName="plugcard")
+        column = QVBoxLayout(card)
+        column.setContentsMargins(14, 10, 14, 12)
         column.setSpacing(0)
         frame, row = self._bare_row()
         frame.setProperty("settingRow", True)  # 搜索认这个：这一块可以搬到结果里
         row.setSpacing(16)
         head = QVBoxLayout()
-        head.setSpacing(1)
-        title = QLabel()
+        head.setSpacing(2)
+        title = QLabel(objectName="plugTitle")
         head.addWidget(title)
         self._put(title.setText, "plug_name_" + cls.id)
         what = self._note("")
         head.addWidget(what)
         self._put(what.setText, "plug_what_" + cls.id)
-        touch = self._note("")
+        touch = QLabel(objectName="plugTouch")
+        touch.setWordWrap(True)
+        touch.setTextFormat(Qt.TextFormat.PlainText)
         head.addWidget(touch)
         state = self._note("")
         state.hide()  # 关着的时候没什么可说的
@@ -2053,7 +2090,7 @@ class SettingsDialog(QDialog):
         row.addLayout(head, 1)
         switch = _Switch(cls.id in config.plugins.enabled)
         switch.toggled.connect(lambda _on, pid=cls.id: self._on_plugin_toggled(pid))
-        row.addWidget(switch, 0, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        row.addWidget(switch, 0, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignTop)
         self._key_rows.append((frame, PLUGIN_ENABLED))
         column.addWidget(frame)
         self._plugin_switches[cls.id] = switch
@@ -2069,8 +2106,8 @@ class SettingsDialog(QDialog):
             asked.setContentsMargins(20, 0, 0, 0)  # 缩进：这几行是问你的，归上面那条管
             column.addWidget(asked)
             self._plugin_fields[(cls.id, setting.key)] = field
-        column.addSpacing(12)
-        return cell
+        column.addSpacing(6)
+        return card
 
     def _on_plugin_edited(self, plugin_id: str) -> None:
         self._plugin_touched.add(plugin_id)
@@ -2113,10 +2150,17 @@ class SettingsDialog(QDialog):
             cls = self._plugin_classes[plugin_id]
             touch.setText(permissions_line(cls))
             state = self._plugin_state[plugin_id]
-            text, failed = (
-                state_line(self._integrations, plugin_id) if self._integrations else ("", False)
+            text, level = (
+                state_line(self._integrations, plugin_id) if self._integrations else ("", OFF)
             )
-            set_scaled_style(state, NOTE_ERROR_CSS if failed else NOTE_CSS)
+            if level == FAILED:
+                set_scaled_style(state, NOTE_ERROR_CSS)
+            elif level == ACTIVE:
+                set_scaled_style(state, STATE_OK_CSS)
+            elif level == SETUP:
+                set_scaled_style(state, STATE_TODO_CSS)
+            else:
+                set_scaled_style(state, STATE_CALM_CSS)
             state.setText(text)
             # 开关关着的不写：刚关掉的那一会儿宿主还没收工，它说的还是刚才的事
             state.setVisible(self._plugin_switches[plugin_id].isChecked() and bool(text))
@@ -2681,7 +2725,8 @@ class SettingsDialog(QDialog):
             "ai_provider_custom",
             owner=self.provider,
         )
-        self.provider.setFixedWidth(280)  # 和下面三个文本框右缘一条线
+        self.provider.setMinimumWidth(AI_TEXT_MIN)
+        self.provider.setMaximumWidth(AI_TEXT_WIDTH)  # 和下面三个文本框右缘一条线
         index = self.provider.findData(config.ai.provider)
         self.provider.setCurrentIndex(index if index >= 0 else custom)
         self.provider.currentIndexChanged.connect(self._on_provider_chosen)
@@ -2690,17 +2735,20 @@ class SettingsDialog(QDialog):
         # （values 里回退），灰色提示词只在空框时露出来
         self.api_base = QLineEdit(config.ai.api_base)
         self.api_base.setClearButtonEnabled(True)
-        self.api_base.setFixedWidth(280)
+        self.api_base.setMinimumWidth(AI_TEXT_MIN)
+        self.api_base.setMaximumWidth(AI_TEXT_WIDTH)
         self.api_base.editingFinished.connect(self._queue_save)
         self.api_base.textChanged.connect(self._on_api_base_changed)
         self._put(self.api_base.setPlaceholderText, "api_base_hint")
         self.model = QLineEdit(config.ai.model)
-        self.model.setFixedWidth(280)
+        self.model.setMinimumWidth(AI_TEXT_MIN)
+        self.model.setMaximumWidth(AI_TEXT_WIDTH)
         self.model.editingFinished.connect(self._queue_save)
         self._put(self.model.setPlaceholderText, "model_hint")
         self.api_key = QLineEdit(config.ai.api_key)
         self.api_key.setEchoMode(QLineEdit.EchoMode.Password)
-        self.api_key.setFixedWidth(280)  # 和接口地址、模型两个框右缘一条线
+        self.api_key.setMinimumWidth(AI_TEXT_MIN)
+        self.api_key.setMaximumWidth(AI_TEXT_WIDTH)  # 和接口地址、模型两个框右缘一条线
         self.api_key.textEdited.connect(self._on_key_edited)
         self.api_key.editingFinished.connect(self._queue_save)
         # 显示/隐藏是一颗嵌在框内右端的眼睛按钮，不再占控件列的宽度
@@ -2948,7 +2996,9 @@ class SettingsDialog(QDialog):
         self.extra_body = QLineEdit(_compact_json(config.ai.extra_body))
         self._extra_body_shown = self.extra_body.text()
         self.extra_body.setClearButtonEnabled(True)
-        self.extra_body.setFixedWidth(280)  # 和 AI 页那几个文本框右缘一条线
+        self.extra_body.setMinimumWidth(380)
+        self.extra_body.setMaximumWidth(AI_TEXT_WIDTH)  # 和 AI 页那几个文本框右缘一条线；
+        # 这行标签长（大字号下放不下 460），下限取得比 AI 页更小
         self.extra_body.editingFinished.connect(self._on_extra_body_edited)
         extra_row = self._row_block(
             "set_extra_body", self.extra_body, "set_extra_body_hint", keys=(("ai", "extra_body"),)
@@ -3023,16 +3073,35 @@ class SettingsDialog(QDialog):
         return page
 
     def _elsewhere_rows(self) -> List[QWidget]:
-        """「在别处改」的清单：去哪儿改、一句说明，右边灰字是它在配置里的键名。
+        """「在别处改」的清单：去哪儿改、一句说明，最底下一行小字是它在配置里的键名。
 
         同一个地方改、同一句说明的几项并成一行（小窝的四项就是这样：四行一样的话
-        是啰嗦，不是清楚），键名挨个写在右边。"""
+        是啰嗦，不是清楚）。键名不是界面文案，是给人去 config.json 里对着找的：
+        等宽字体、用点隔开、带一句前导，另起一行跟在说明后面——挤在行尾会像一堆
+        漏翻的词，折起行来也难看。"""
         rows = []
         groups: Dict[Tuple[str, str], List[str]] = {}
         for (section, key), where_key, hint_key in CHANGED_ELSEWHERE:
             groups.setdefault((where_key, hint_key), []).append(f"{section}.{key}")
         for (where_key, hint_key), names in groups.items():
-            rows.append(self._row_block(where_key, self._note("  ".join(names)), hint_key))
+            cell = QWidget()
+            box = QVBoxLayout(cell)
+            box.setContentsMargins(0, 0, 0, 0)
+            box.setSpacing(2)
+            frame, row = self._bare_row()
+            frame.setProperty("settingRow", True)  # 搜索认这个：这一整行可以搬走
+            lab = QLabel()
+            row.addWidget(lab, 1)
+            self._put(lab.setText, where_key)
+            box.addWidget(frame)
+            hint = self._note("")
+            box.addWidget(hint)
+            self._put(hint.setText, hint_key)
+            keys = self._note("")
+            set_scaled_style(keys, KEYS_CSS)
+            self._put(keys.setText, "set_elsewhere_keys", keys=" · ".join(names))
+            box.addWidget(keys)
+            rows.append(cell)
         return rows
 
     def _on_extra_body_edited(self) -> None:

@@ -31,6 +31,7 @@
     fullscreen_app()            前台是不是一个全屏应用；是/否/问不出 → True/False/None
     clipboard_snapshot()        剪贴板里此刻有什么：(类型, 文字或记号)；问不出返回 None
     tts_speak(text, ...)        用系统自带的语音读一句话；读完才返回，读不成 False
+    tray_menu_opens_on_press()  托盘图标设了菜单，系统是不是按下去就自己弹（macOS 是）
 
 volume 是 0 到 1 的音量（越界会被夹紧），各平台尽力而为：实现不了音量的播放器
 照原声播放，不报错。1.0 时每个平台的命令行都和不带音量时一模一样。
@@ -118,6 +119,18 @@ def pet_window_flags():
     from PySide6.QtCore import Qt
 
     return current().pet_window_flags(Qt)
+
+
+def tray_menu_opens_on_press() -> bool:
+    """托盘图标设了菜单，系统是不是按下去就自己弹一份原生的（macOS 是）。
+
+    是的平台上 ``activated`` 分支不能再自己 popup 菜单（两份叠着），菜单交给系统；
+    其余平台左键单击由应用自己弹。拿不到就按 False（左键照老规矩应用弹）。"""
+    try:
+        return bool(current().tray_menu_opens_on_press())
+    except Exception:  # noqa: BLE001 - 平台问号按老规矩走
+        log.debug("托盘菜单行为查询失败", exc_info=True)
+        return False
 
 
 def tune_window(widget) -> bool:

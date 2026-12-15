@@ -79,6 +79,12 @@ def preferred_language() -> str:
     return "zh" if langid == 0x04 else "en"  # 0x04 是中文的主语言 ID
 
 
+def tray_menu_opens_on_press() -> bool:
+    """托盘菜单归应用自己弹：系统不会因为设了菜单就替你弹出（照 setContextMenu 的
+    通用走法，右键交给系统、左键应用自己弹）。"""
+    return False
+
+
 def pet_window_flags(Qt):
     # Tool: 不在任务栏和 Alt+Tab 里出现（退出和设置走右键菜单 / 托盘）
     return Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Tool

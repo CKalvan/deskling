@@ -92,6 +92,12 @@ def reduce_motion_enabled() -> bool:
     return False
 
 
+def tray_menu_opens_on_press() -> bool:
+    """托盘菜单归应用自己弹：系统不会因为设了菜单就替你弹出（照 setContextMenu 的
+    通用走法，右键交给系统、左键应用自己弹）。"""
+    return False
+
+
 def pet_window_flags(Qt):
     return Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Tool
 

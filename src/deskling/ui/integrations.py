@@ -28,7 +28,6 @@ from PySide6.QtWidgets import (
 from deskling.core import i18n
 from deskling.plugins.base import (
     CHOICE,
-    FAILED,
     LINES,
     OFF,
     PATH,
@@ -37,11 +36,15 @@ from deskling.plugins.base import (
     Setting,
 )
 
-FIELD_WIDTH = 280  # 单行框的宽度：和 AI 页的文本框右缘一条线
-BUTTON_WIDTH = 28  # 「选…」「去掉这一行」的按钮一样宽，右缘才对得齐
+FIELD_WIDTH = 380  # 单行框的宽度：这些框缩在卡片里，再宽就从卡右缘挤出去了
+BUTTON_WIDTH = 28  # 「去掉这一行」的 ✕ 是一个字符，这么宽正好
+# 「选…」的宽度下限：中文两个字加省略号正好。英文的 Choose… 比这宽——按钮跟着
+# 文字自己长（右缘钉死、往左长），定死 44 会把它裁成只剩「…」
+PICK_WIDTH = 44
 BUTTON_GAP = 6  # 框和它旁边的按钮之间
 LINE_GAP = 4  # 好几行的时候行与行之间
-_EDIT_WITH_BUTTON = FIELD_WIDTH - BUTTON_WIDTH - BUTTON_GAP  # 旁边还跟着一个按钮的单行框
+_EDIT_WITH_BUTTON = FIELD_WIDTH - BUTTON_WIDTH - BUTTON_GAP  # 旁边跟着 ✕ 的单行框
+_EDIT_WITH_PICK = FIELD_WIDTH - PICK_WIDTH - BUTTON_GAP  # 旁边跟着「选…」的单行框
 _PERMISSION = {permission.id: permission for permission in PERMISSIONS}
 
 
@@ -65,8 +68,8 @@ class SettingField(QWidget):
         if setting.kind == CHOICE:
             self._combo = QComboBox(self)
             # 选项的话随界面语言换（retranslate），框宽每次跟着内容重算，别停在
-            # 第一次的宽度上把词裁掉。280 是和别的输入格对齐的宽度：内容比它窄
-            # 时照旧 280，更长时往左长——这一列靠右对齐，右缘不动。
+            # 第一次的宽度上把词裁掉。FIELD_WIDTH 是和其他输入格对齐的宽度：内容比它窄
+            # 时照旧这个宽，更长时往左长——这一列靠右对齐，右缘不动。
             self._combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
             self._combo.setMinimumWidth(FIELD_WIDTH)
             for choice in setting.choices:
@@ -89,10 +92,11 @@ class SettingField(QWidget):
             self._shown = self._edit.text()
             self._edit.editingFinished.connect(self._on_text_done)
             if setting.kind == PATH:
-                self._edit.setFixedWidth(_EDIT_WITH_BUTTON)
+                self._edit.setFixedWidth(_EDIT_WITH_PICK)
                 self._pick = QToolButton(self)
-                self._pick.setFixedWidth(BUTTON_WIDTH)
+                self._pick.setMinimumWidth(PICK_WIDTH)
                 self._pick.clicked.connect(self._choose_file)
+                self._pick.setToolTip(self._pick_tip())
                 box.setSpacing(BUTTON_GAP)
                 box.addWidget(self._edit)
                 box.addWidget(self._pick)
@@ -108,15 +112,23 @@ class SettingField(QWidget):
         return self._edit.text()
 
     def retranslate(self) -> None:
-        """换了一种界面语言：选项的话、「选…」按钮上的字跟着换。"""
+        """换了一种界面语言：选项的话、「选…」按钮上的字和它的说明、✕ 的说明跟着换。"""
         if self._setting.kind == CHOICE:
             for index in range(self._combo.count()):
                 self._combo.setItemText(
                     index, self._setting.option_name(self._plugin_id, self._combo.itemData(index))
                 )
+        elif self._setting.kind == LINES:
+            self._lines.retranslate()
         elif self._setting.kind == PATH:
             self._pick.setText(i18n.tr("plugins_pick"))
-            self._pick.setToolTip(i18n.tr("plugins_pick"))
+            self._pick.setToolTip(self._pick_tip())
+
+    def _pick_tip(self) -> str:
+        """「选…」的说明：要的是文件还是文件夹。不重复按钮上那两个字——那是给人
+        悬停时确认要去哪儿的。"""
+        what = "plugins_pick_folder" if self._setting.pick == PICK_FOLDER else "plugins_pick_file"
+        return i18n.tr(what)
 
     def _on_text_done(self) -> None:
         text = self._edit.text()
@@ -162,12 +174,22 @@ class _LinesBox(QWidget):
     def value(self) -> List[str]:
         return [edit.text().strip() for edit in self._edits if edit.text().strip()]
 
+    def retranslate(self) -> None:
+        """换了一种界面语言：每行 ✕ 的说明跟着换（行是后来才添的，都得换到）。"""
+        tip = i18n.tr("plugins_line_remove")
+        for remove in self._removes:
+            remove.setToolTip(tip)
+            remove.setAccessibleName(tip)
+
     def _add_line(self, text: str) -> None:
         edit = QLineEdit(text, self)
         edit.setFixedWidth(_EDIT_WITH_BUTTON)
         remove = QToolButton(self)
         remove.setFixedWidth(BUTTON_WIDTH)
         remove.setText("✕")
+        tip = i18n.tr("plugins_line_remove")
+        remove.setToolTip(tip)
+        remove.setAccessibleName(tip)
         row = QHBoxLayout()
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(BUTTON_GAP)
@@ -215,12 +237,13 @@ def permissions_line(cls: Any, language: Optional[str] = None) -> str:
     )
 
 
-def state_line(host: Any, plugin_id: str, language: Optional[str] = None) -> Tuple[str, bool]:
-    """「现在怎么样」：(那句话, 要不要标红)。关着的时候没什么可说的，给空串。"""
+def state_line(host: Any, plugin_id: str, language: Optional[str] = None) -> Tuple[str, str]:
+    """「现在怎么样」：(那句话, 状态的档位)。关着的时候没什么可说的，给空串。
+    档位照 ``plugins.base`` 的那几个常量（ACTIVE/SETUP/…），画的人拿它挑颜色。"""
     try:
         status = host.status(plugin_id)
     except Exception:  # noqa: BLE001 - 状态只是锦上添花，问不出来就不写
-        return "", False
+        return "", OFF
     if status.level == OFF:
-        return "", False
-    return status.text(language), status.level == FAILED
+        return "", OFF
+    return status.text(language), status.level

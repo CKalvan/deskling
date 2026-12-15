@@ -24,7 +24,7 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QMenu, QSystemTrayIcon
 
-from deskling import APP_NAME
+from deskling import APP_NAME, platform
 from deskling.core import i18n
 from deskling.layout import ART_DY, SW
 from deskling.ui import icons
@@ -375,6 +375,11 @@ class TrayIcon(QSystemTrayIcon):
         self._refresh_tooltip()  # 语言换了、或者专注状态变了：提示语别停在旧的上头
 
     def _on_activated(self, reason) -> None:
-        # 三个平台上左键点一下都会走到这里；右键由系统自己弹出菜单
+        # 系统按下去就自己弹菜单的平台（macOS）：这里什么都不做。系统的菜单按下去
+        # 已经在弹了，我们再 popup 一份就是两个叠着、旁边露出一条错位的字。
+        # 弹出前的现搭由 aboutToShow 负责（系统开菜单时也走它，探针证实）。
+        # 其他平台：左键单击 Trigger，我们自己弹；右键（Context）系统照 setContextMenu 自己弹。
+        if platform.tray_menu_opens_on_press():
+            return
         if reason == QSystemTrayIcon.Trigger:
             self._menu.popup(QCursor.pos())

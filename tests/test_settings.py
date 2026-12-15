@@ -52,8 +52,15 @@ from deskling.plugins.base import (
 )
 from deskling.plugins.host import PluginHost
 from deskling.ui import fonts
-from deskling.ui.integrations import BUTTON_WIDTH, FIELD_WIDTH
-from deskling.ui.settings import BAR_DOT, NOTE_ERROR_CSS, SettingsDialog, _Switch
+from deskling.ui.integrations import FIELD_WIDTH, PICK_WIDTH
+from deskling.ui.settings import (
+    BAR_DOT,
+    NOTE_ERROR_CSS,
+    PAGE_WIDTH,
+    SIDEBAR_WIDTH,
+    SettingsDialog,
+    _Switch,
+)
 
 KEY = "sk-original-1234567890"
 
@@ -703,8 +710,8 @@ def test_combo_width_follows_retranslated_words(make):
 
 
 def test_integration_choice_combo_keeps_up_with_retranslated_words(make, monkeypatch):
-    """集成问的「几个里挑一个」，框至少 280 宽（和别的输入格对齐）；换语言选项的话
-    变长时框跟着往左长，右缘不动、词不被裁。"""
+    """集成问的「几个里挑一个」，框至少 FIELD_WIDTH 宽（和别的输入格对齐）；换语言选项
+    的话变长时框跟着往左长，右缘不动、词不被裁。"""
     from PySide6.QtGui import QFontMetrics
 
     dialog, _home, _saved = make(muted=False)
@@ -715,9 +722,9 @@ def test_integration_choice_combo_keeps_up_with_retranslated_words(make, monkeyp
     combo = dialog._plugin_fields[("sample", "unit")]._combo
     assert combo.minimumWidth() == FIELD_WIDTH
     assert combo.width() >= FIELD_WIDTH
-    # 换语言时选项的话也重放：塞一句比 280 宽、但这一行还放得下的英文，框必须跟着长；
-    # 比整行还长的词物理上放不下（窗口就 640 宽），框跟到行宽为止，不在此断言范围
-    long_word = "Unit for temperature readings, imperial scale"
+    # 换语言时选项的话也重放：塞一句比 FIELD_WIDTH 宽、但这一行还放得下的英文，框必须
+    # 跟着长；比整行还长的词物理上放不下（窗口就 760 宽），框跟到行宽为止，不在此断言范围
+    long_word = "Unit for temperature readings, in degrees, imperial scale"
     monkeypatch.setitem(i18n._catalogs["en"], "plug_opt_sample_unit_c", "Celsius")
     monkeypatch.setitem(i18n._catalogs["en"], "plug_opt_sample_unit_f", long_word)
     i18n.set_language("en")
@@ -1477,7 +1484,7 @@ def test_a_lot_of_memories_scroll_instead_of_stretching_the_window(make):
     dialog.show()
     for _ in range(5):
         qapp_process_events()
-    assert dialog._memory_list.width() == 408  # 640 - 侧栏 184 - 页边距 48
+    assert dialog._memory_list.width() == PAGE_WIDTH - SIDEBAR_WIDTH - 48
     assert dialog._memory_list.height() == MEMORY_LIST_MAX
     assert dialog._memory_list.verticalScrollBar().maximum() > 0  # 多出来的在框里滚
     assert dialog.height() <= 720  # 小笔记本的屏幕也放得下
@@ -1491,7 +1498,7 @@ def test_long_memories_wrap_instead_of_widening_the_dialog(make):
     dialog.show()
     for _ in range(5):
         qapp_process_events()
-    assert dialog.width() == 640  # 窗口宽度不变
+    assert dialog.width() == PAGE_WIDTH  # 窗口宽度不变
     assert dialog._memory_list.height() > 60  # 换行之后列表变高了，没有把文字挤成一行省略
     assert dialog._memory_list.horizontalScrollBar().maximum() == 0  # 也没有横向溢出去被裁掉
     assert dialog._memory_list.height() < 264  # 一条长记忆还用不着滚动
@@ -3011,6 +3018,12 @@ def test_no_config_item_can_only_be_changed_by_hand(make):
     assert all(f"home.{name}" in words for name in ("enabled", "hidden", "screen", "corner"))
     assert i18n.tr("set_elsewhere_home_why") in _texts(page, "hint")
     assert sum(1 for text in _texts(page, "hint") if text == i18n.tr("set_elsewhere_home_why")) == 1
+    # 键名不是堆在行尾的灰字：带前导、点隔开，单独成一行（还是 hint 那个小字）
+    keys_line = i18n.tr(
+        "set_elsewhere_keys",
+        keys=" · ".join(f"home.{n}" for n in ("enabled", "hidden", "screen", "corner")),
+    )
+    assert keys_line in _texts(page, "hint")
 
 
 def test_when_nothing_is_changed_somewhere_else_the_advanced_page_skips_that_section(
@@ -3041,16 +3054,18 @@ def test_settings_changed_somewhere_else_are_listed_on_the_advanced_page(make, m
     page = dialog._pages[ADVANCED]
     assert _texts(page, "sect")[-1] == "在别处改的设置"
     notes = [label.text() for label in page.findChildren(QLabel, "hint")]
-    assert "behavior.quiet_hours_start" in notes and "packs.enabled" in notes
+    # 键名带前导单独成一行（见「在别处改」那组的新排版），不再是堆在行尾的裸键名
+    assert i18n.tr("set_elsewhere_keys", keys="behavior.quiet_hours_start") in notes
+    assert i18n.tr("set_elsewhere_keys", keys="packs.enabled") in notes
     words = [label.text() for label in page.findChildren(QLabel) if label.objectName() != "hint"]
     assert i18n.tr("tray_focus") in words and i18n.tr("packs_open_dir") in words
     assert i18n.tr("set_quiet_hint") in notes and i18n.tr("packs_hint") in notes
     # 搜键名也找得到这两行（免打扰那项在专注页本来就有行，这里只看高级页的）
     dialog._search.setText("quiet_hours_start")
     listed = [unit for home_page, unit, _at in dialog._moved if home_page is page]
-    assert len(listed) == 1 and "behavior.quiet_hours_start" in [
-        label.text() for label in listed[0].findChildren(QLabel)
-    ]
+    assert len(listed) == 1 and i18n.tr(
+        "set_elsewhere_keys", keys="behavior.quiet_hours_start"
+    ) in [label.text() for label in listed[0].findChildren(QLabel)]
     dialog._search.clear()
     assert dialog._moved == []
 
@@ -3465,8 +3480,42 @@ def test_on_a_laptop_screen_two_integrations_fit_at_the_default_size(make, monke
     # 它问的那几行和别的页对齐：单行框的右缘挨着「选…」按钮，不撑破内容区
     page = dialog._pages[PLUGINS]
     field = dialog._plugin_fields[("demo", "todo")]
-    assert field._edit.width() == FIELD_WIDTH - BUTTON_WIDTH - 6
+    assert field._edit.width() == FIELD_WIDTH - PICK_WIDTH - 6
     assert field.mapTo(page, QPoint(field.width(), 0)).x() <= page.width()
+
+
+def test_the_pick_button_fits_its_word_in_both_languages(make):
+    """「选…」在英文里是 Choose…，比中文宽：按钮跟着文字自己长，不许裁成只剩「…」。
+    悬停的说明说清楚要的是文件还是文件夹，不重复按钮上那两个字；✕ 的说明跟着语言走。"""
+    from PySide6.QtGui import QFontMetrics
+
+    dialog, _home, _saved = make(muted=False, integrations=_Host(Sample, Demo))
+    dialog.show()
+    dialog._content.setCurrentIndex(PLUGINS)
+    _settle_layout()
+    pick = dialog._plugin_fields[("demo", "todo")]._pick
+    remove = dialog._plugin_fields[("demo", "repos")]._lines._removes[0]
+
+    def fits(button):
+        needed = QFontMetrics(button.font()).horizontalAdvance(button.text())
+        return button.width() >= needed + 16  # 样式表给的左右衬距加描边
+
+    assert fits(pick), "中文的「选…」也要放得下"
+    assert pick.toolTip() == i18n.tr("plugins_pick_file")
+    assert remove.toolTip() == i18n.tr("plugins_line_remove")
+    i18n.set_language("en")
+    try:
+        dialog._retranslate()
+        _settle_layout()
+        assert pick.text() == "Choose…"
+        assert fits(pick), "英文的 Choose… 比中文宽，按钮要跟着长，不许裁词"
+        assert pick.toolTip() == i18n.tr("plugins_pick_file")
+        assert remove.toolTip() == i18n.tr("plugins_line_remove")
+    finally:
+        i18n.set_language("zh")
+    dialog._retranslate()
+    _settle_layout()
+    assert fits(pick)
 
 
 # ---------------------------------------------------------------- AI 页：总开关
@@ -4225,7 +4274,9 @@ def test_a_search_with_no_match_says_so_and_the_result_page_needs_no_scrolling(m
     monkeypatch.setattr(SettingsDialog, "_screen_cap", lambda self: 768)
     dialog, _home, _saved, _extras = full_dialog(make)
     dialog.show()
-    dialog._search.setText("key")
+    # 快捷键页整块搬来，规模够看；搜 "key" 这种更宽的词会把「在别处改的设置」的
+    # 键名行也翻出来（英文词条 Config keys 含它），超出矮屏的那点就按设计在页里滚
+    dialog._search.setText("快捷")
     _settle_layout()
     scroll = dialog._shell.widget(1)
     assert scroll.verticalScrollBar().maximum() == 0, "矮一点的笔记本屏上搜出来的这几行不用滚"
